@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# BingeWatch runtime files
+*.db
+*.log
+
+# Task description (local reference only)
+Task/
+
+# Personal study notes (local only)
+DESIGN.md

@@ -1,0 +1,2 @@
+# BingeWatch uses only the Python standard library (3.10+).
+# Nothing to install.
