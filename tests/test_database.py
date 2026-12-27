@@ -47,6 +47,16 @@ class DatabaseTests(unittest.TestCase):
         self.db.set_snoozed("Lost", False)
         self.assertEqual(self.db.get_series("Lost")["snoozed"], 0)
 
+    def test_set_last_watched(self):
+        """Watching an episode stores the code and the date."""
+        self.db.add_series("Lost", LINK)
+        self.db.set_last_watched("Lost", "S02E03", "2025-05-01")
+        row = self.db.get_series("Lost")
+        self.assertEqual(row["last_episode"], "S02E03")
+        self.assertEqual(row["last_watch_date"], "2025-05-01")
+        with self.assertRaises(SeriesNotFoundError):
+            self.db.set_last_watched("Nope", "S01E01", "2025-05-01")
+
     def test_delete(self):
         """A deleted series disappears."""
         self.db.add_series("Lost", LINK)

@@ -9,6 +9,8 @@ database. It uses only the Python standard library.
 |------|---------|
 | `bingewatch/cli.py` | Reads commands and prints results |
 | `bingewatch/database.py` | SQLite storage (`SeriesDatabase`) |
+| `bingewatch/imdb.py` | Downloads and parses IMDB episode pages |
+| `bingewatch/episodes.py` | Episode data and new-episode detection |
 | `bingewatch/validators.py` | Checks user input |
 | `bingewatch/errors.py` | Custom exceptions |
 | `bingewatch/logger.py` | Writes `bingewatch.log` |
@@ -23,6 +25,17 @@ python -m bingewatch snooze "Breaking Bad"
 python -m bingewatch unsnooze "Breaking Bad"
 python -m bingewatch delete "Breaking Bad"
 ```
+
+## Usage (Phase 2)
+
+```
+python -m bingewatch watched "Breaking Bad" S01E03
+python -m bingewatch check
+```
+
+`check` lists, for every series, the aired episodes after the last one
+you watched. If IMDB refuses the download, the series is reported as
+"could not check".
 
 ## Tests
 

@@ -120,6 +120,25 @@ class SeriesDatabase:
         state = "snoozed" if snoozed else "unsnoozed"
         logger.info("Series '%s' %s", name, state)
 
+    def set_last_watched(self, name, episode, watch_date):
+        """Record the last episode the user watched.
+
+        Args:
+            name: Name of the series.
+            episode: Episode code such as ``S01E05``.
+            watch_date: Date of the watch, ``YYYY-MM-DD``.
+
+        Raises:
+            SeriesNotFoundError: If the series does not exist.
+        """
+        cursor = self.connection.execute(
+            "UPDATE series SET last_episode = ?, last_watch_date = ? "
+            "WHERE name = ?",
+            (episode, watch_date, name),
+        )
+        self._require_change(cursor, name)
+        logger.info("Series '%s' watched up to %s", name, episode)
+
     def get_series(self, name):
         """Find one series by name.
 

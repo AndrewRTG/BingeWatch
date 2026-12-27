@@ -9,15 +9,20 @@ Usage examples::
     python -m bingewatch score "Breaking Bad" 9
     python -m bingewatch snooze "Breaking Bad"
     python -m bingewatch unsnooze "Breaking Bad"
+    python -m bingewatch watched "Breaking Bad" S01E03
+    python -m bingewatch check
     python -m bingewatch delete "Breaking Bad"
 """
 
 import argparse
 import logging
+from datetime import date
 
 from bingewatch import validators
 from bingewatch.database import DEFAULT_DB_FILE, SeriesDatabase
-from bingewatch.errors import BingeWatchError
+from bingewatch.episodes import find_new_episodes
+from bingewatch.errors import BingeWatchError, FetchError
+from bingewatch.imdb import get_episodes
 from bingewatch.logger import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -58,6 +63,13 @@ def build_parser():
 
     unsnooze = commands.add_parser("unsnooze", help="unsnooze a series")
     unsnooze.add_argument("name", help="name of the series")
+
+    watched = commands.add_parser(
+        "watched", help="record the last episode you watched")
+    watched.add_argument("name", help="name of the series")
+    watched.add_argument("episode", help="episode code, e.g. S01E05")
+
+    commands.add_parser("check", help="find new episodes on IMDB")
 
     return parser
 
@@ -146,12 +158,58 @@ def handle_unsnooze(db, args):
     return f"Unsnoozed '{name}'."
 
 
+def handle_watched(db, args):
+    """Save the last watched episode, dated today.
+
+    Args:
+        db: The ``SeriesDatabase`` to modify.
+        args: Parsed command-line arguments.
+
+    Returns:
+        A message to show to the user.
+    """
+    name = validators.validate_name(args.name)
+    episode = validators.validate_episode(args.episode)
+    db.set_last_watched(name, episode, date.today().isoformat())
+    return f"'{name}' is now watched up to {episode}."
+
+
+def handle_check(db, args):
+    """Look on IMDB for new episodes of every stored series.
+
+    A series that cannot be fetched is reported and skipped, so one
+    failure does not stop the check of the others.
+
+    Args:
+        db: The ``SeriesDatabase`` to read from.
+        args: Parsed command-line arguments (unused).
+
+    Returns:
+        A report to show to the user.
+    """
+    lines = []
+    for series in db.list_series():
+        try:
+            episodes = get_episodes(series["imdb_link"])
+        except FetchError as error:
+            logger.error("Fetch failed for '%s': %s", series["name"], error)
+            lines.append(f"{series['name']}: could not check ({error})")
+            continue
+        new = find_new_episodes(episodes, series["last_episode"])
+        logger.info("'%s': %d new episodes", series["name"], len(new))
+        lines.append(f"{series['name']}: {len(new)} new episode(s)")
+        lines.extend(f"  {e.code}  {e.air_date}  {e.title}" for e in new)
+    return "\n".join(lines) or "No series stored yet."
+
+
 HANDLERS = {
     "add": handle_add,
     "delete": handle_delete,
     "score": handle_score,
     "snooze": handle_snooze,
     "unsnooze": handle_unsnooze,
+    "watched": handle_watched,
+    "check": handle_check,
 }
 
 

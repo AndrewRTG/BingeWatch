@@ -19,3 +19,7 @@ class SeriesNotFoundError(BingeWatchError):
 
 class DuplicateSeriesError(BingeWatchError):
     """Raised when adding a series whose name already exists."""
+
+
+class FetchError(BingeWatchError):
+    """Raised when a web page cannot be downloaded or understood."""
