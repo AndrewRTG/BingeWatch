@@ -11,8 +11,8 @@ from bingewatch.errors import ValidationError
 
 MIN_SCORE = 0
 MAX_SCORE = 10
-IMDB_LINK_PATTERN = re.compile(
-    r"^https?://(www\.)?imdb\.com/title/tt\d+/?"
+TMDB_LINK_PATTERN = re.compile(
+    r"^https?://(www\.)?themoviedb\.org/(tv|movie)/\d+"
 )
 EPISODE_PATTERN = re.compile(r"^S\d{1,2}E\d{1,3}$", re.IGNORECASE)
 DATE_FORMAT = "%Y-%m-%d"
@@ -33,22 +33,39 @@ def validate_name(name):
     return name
 
 
-def validate_imdb_link(link):
-    """Check that a link points to an IMDB title page.
+def validate_link(link):
+    """Check that a link points to a TMDB series or movie page.
 
     Args:
-        link: A link such as ``https://www.imdb.com/title/tt0903747/``.
+        link: A link such as ``https://www.themoviedb.org/tv/1396``.
 
     Returns:
         The link without surrounding spaces.
     """
     link = link.strip()
-    if not IMDB_LINK_PATTERN.match(link):
+    if not TMDB_LINK_PATTERN.match(link):
         raise ValidationError(
-            "Invalid IMDB link. Expected something like "
-            "https://www.imdb.com/title/tt0903747/"
+            "Invalid TMDB link. Expected something like "
+            "https://www.themoviedb.org/tv/1396 (series) or "
+            "https://www.themoviedb.org/movie/603 (movie)"
         )
     return link
+
+
+def is_movie_link(link):
+    """Tell from a link whether it is a TMDB movie page.
+
+    The link decides: ``/movie/<id>`` pages are movies and ``/tv/<id>``
+    pages are series.
+
+    Args:
+        link: Any stored link.
+
+    Returns:
+        ``True`` for a TMDB movie link, ``False`` for everything else.
+    """
+    match = TMDB_LINK_PATTERN.match(link)
+    return match is not None and match.group(2) == "movie"
 
 
 def validate_score(score):

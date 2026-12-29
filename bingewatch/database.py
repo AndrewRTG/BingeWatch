@@ -15,7 +15,7 @@ CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS series (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
     name            TEXT    NOT NULL UNIQUE COLLATE NOCASE,
-    imdb_link       TEXT    NOT NULL,
+    link            TEXT    NOT NULL,
     last_episode    TEXT,
     last_watch_date TEXT,
     score           INTEGER NOT NULL DEFAULT 5,
@@ -39,19 +39,33 @@ class SeriesDatabase:
         self.connection = sqlite3.connect(path)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute(CREATE_TABLE_SQL)
+        self._upgrade_old_table()
         self.connection.commit()
+
+    def _upgrade_old_table(self):
+        """Bring a database made by an older version up to date.
+
+        Phase 1 and 2 stored the link in a column called ``imdb_link``.
+        Rows are kept; only the column is renamed. On a new database
+        this does nothing.
+        """
+        columns = [row["name"] for row in
+                   self.connection.execute("PRAGMA table_info(series)")]
+        if "imdb_link" in columns:
+            self.connection.execute(
+                "ALTER TABLE series RENAME COLUMN imdb_link TO link")
 
     def close(self):
         """Close the connection to the database file."""
         self.connection.close()
 
-    def add_series(self, name, imdb_link, score=5,
+    def add_series(self, name, link, score=5,
                    last_episode=None, last_watch_date=None):
-        """Insert a new series.
+        """Insert a new series or movie.
 
         Args:
-            name: Unique name of the series (case-insensitive).
-            imdb_link: Link to the IMDB page of the series.
+            name: Unique name of the entry (case-insensitive).
+            link: Link to its TMDB page.
             score: How much the user likes it, from 0 to 10.
             last_episode: Last watched episode such as ``S01E05``.
             last_watch_date: Date of the last watch, ``YYYY-MM-DD``.
@@ -62,9 +76,9 @@ class SeriesDatabase:
         try:
             self.connection.execute(
                 "INSERT INTO series "
-                "(name, imdb_link, last_episode, last_watch_date, score) "
+                "(name, link, last_episode, last_watch_date, score) "
                 "VALUES (?, ?, ?, ?, ?)",
-                (name, imdb_link, last_episode, last_watch_date, score),
+                (name, link, last_episode, last_watch_date, score),
             )
         except sqlite3.IntegrityError:
             raise DuplicateSeriesError(f"'{name}' is already tracked.")

@@ -1,11 +1,14 @@
 """Tests for the SQLite storage and the command-line commands."""
 
+import os
+import sqlite3
+import tempfile
 import unittest
 
 from bingewatch.database import SeriesDatabase
 from bingewatch.errors import DuplicateSeriesError, SeriesNotFoundError
 
-LINK = "https://www.imdb.com/title/tt0903747/"
+LINK = "https://www.themoviedb.org/tv/1396"
 
 
 class DatabaseTests(unittest.TestCase):
@@ -71,6 +74,31 @@ class DatabaseTests(unittest.TestCase):
             self.db.update_score("Nope", 3)
         with self.assertRaises(SeriesNotFoundError):
             self.db.set_snoozed("Nope", True)
+
+
+class UpgradeTests(unittest.TestCase):
+    """Check that a database from Phase 1 or 2 keeps working."""
+
+    def test_old_table_is_upgraded(self):
+        """imdb_link is renamed to link and rows are kept."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "old.db")
+            old = sqlite3.connect(path)
+            old.execute(
+                "CREATE TABLE series (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                " name TEXT NOT NULL UNIQUE COLLATE NOCASE,"
+                " imdb_link TEXT NOT NULL, last_episode TEXT,"
+                " last_watch_date TEXT, score INTEGER NOT NULL DEFAULT 5,"
+                " snoozed INTEGER NOT NULL DEFAULT 0)")
+            old.execute("INSERT INTO series (name, imdb_link, score) "
+                        "VALUES ('Breaking Bad', 'old-link', 9)")
+            old.commit()
+            old.close()
+            db = SeriesDatabase(path)
+            row = db.get_series("Breaking Bad")
+            db.close()
+        self.assertEqual(row["link"], "old-link")
+        self.assertEqual(row["score"], 9)
 
 
 if __name__ == "__main__":

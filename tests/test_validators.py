@@ -18,12 +18,25 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             validators.validate_name("   ")
 
-    def test_imdb_link(self):
-        """Only IMDB title links are accepted."""
-        link = "https://www.imdb.com/title/tt0903747/"
-        self.assertEqual(validators.validate_imdb_link(link), link)
-        with self.assertRaises(ValidationError):
-            validators.validate_imdb_link("https://example.com")
+    def test_link(self):
+        """Only TMDB series and movie links are accepted."""
+        for link in ("https://www.themoviedb.org/tv/1396",
+                     "https://www.themoviedb.org/movie/603-the-matrix"):
+            self.assertEqual(validators.validate_link(link), link)
+        for bad in ("https://example.com",
+                    "https://www.imdb.com/title/tt0903747/",
+                    "https://www.themoviedb.org/person/287"):
+            with self.assertRaises(ValidationError):
+                validators.validate_link(bad)
+
+    def test_movie_link_is_recognised(self):
+        """/movie/ links are movies; everything else is not."""
+        self.assertTrue(validators.is_movie_link(
+            "https://www.themoviedb.org/movie/603-the-matrix"))
+        self.assertFalse(validators.is_movie_link(
+            "https://www.themoviedb.org/tv/1396"))
+        self.assertFalse(validators.is_movie_link(
+            "https://www.imdb.com/title/tt0903747/"))
 
     def test_score_range(self):
         """Scores must be whole numbers from 0 to 10."""
