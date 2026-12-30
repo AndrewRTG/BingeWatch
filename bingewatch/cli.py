@@ -23,6 +23,7 @@ from bingewatch.database import DEFAULT_DB_FILE, SeriesDatabase
 from bingewatch.episodes import find_new_episodes
 from bingewatch.errors import BingeWatchError, FetchError, ValidationError
 from bingewatch.logger import setup_logging
+from bingewatch.ranking import RankedEpisode, rank_episodes
 from bingewatch.tmdb import get_episodes
 
 logger = logging.getLogger(__name__)
@@ -178,12 +179,68 @@ def handle_watched(db, args):
     return f"'{name}' is now watched up to {episode}."
 
 
-def handle_check(db, args):
-    """Look on TMDB for new episodes of every stored series.
+def collect_new_episodes(db):
+    """Find the new episodes of every series that is not snoozed.
 
-    Movies have no episodes, so they are only mentioned. A series that
-    cannot be fetched is reported and skipped, so one failure does not
-    stop the check of the others.
+    Snoozed series are not even downloaded. Movies have no episodes. A
+    series that cannot be fetched is noted and skipped, so one failure
+    does not stop the check of the others.
+
+    Args:
+        db: The ``SeriesDatabase`` to read from.
+
+    Returns:
+        A tuple ``(found, notes)``: a list of ``RankedEpisode`` objects
+        and a list of text lines about series that were not checked.
+    """
+    found = []
+    notes = []
+    for series in db.list_series(include_snoozed=False):
+        name = series["name"]
+        if validators.is_movie_link(series["link"]):
+            notes.append(f"{name}: movie, no episodes to check")
+            continue
+        try:
+            episodes = get_episodes(series["link"])
+        except FetchError as error:
+            logger.error("Fetch failed for '%s': %s", name, error)
+            notes.append(f"{name}: could not check ({error})")
+            continue
+        new = find_new_episodes(episodes, series["last_episode"])
+        logger.info("'%s': %d new episodes", name, len(new))
+        found.extend(RankedEpisode(name, series["score"], e) for e in new)
+    return found, notes
+
+
+def format_report(ranked, notes, snoozed_count):
+    """Write the report that ``check`` shows.
+
+    Args:
+        ranked: Sorted list of ``RankedEpisode`` objects.
+        notes: Lines about series that were not checked.
+        snoozed_count: How many series were skipped because snoozed.
+
+    Returns:
+        The report as text.
+    """
+    lines = []
+    if ranked:
+        lines.append("New episodes, most relevant first:")
+        for item in ranked:
+            episode = item.episode
+            lines.append(
+                f"  [{item.priority} {item.score}] {item.series_name}  "
+                f"{episode.code}  {episode.air_date}  {episode.title}")
+    else:
+        lines.append("No new episodes.")
+    lines.extend(notes)
+    if snoozed_count:
+        lines.append(f"({snoozed_count} snoozed series skipped)")
+    return "\n".join(lines)
+
+
+def handle_check(db, args):
+    """Show the new episodes of all active series, best score first.
 
     Args:
         db: The ``SeriesDatabase`` to read from.
@@ -192,22 +249,12 @@ def handle_check(db, args):
     Returns:
         A report to show to the user.
     """
-    lines = []
-    for series in db.list_series():
-        if validators.is_movie_link(series["link"]):
-            lines.append(f"{series['name']}: movie, no episodes to check")
-            continue
-        try:
-            episodes = get_episodes(series["link"])
-        except FetchError as error:
-            logger.error("Fetch failed for '%s': %s", series["name"], error)
-            lines.append(f"{series['name']}: could not check ({error})")
-            continue
-        new = find_new_episodes(episodes, series["last_episode"])
-        logger.info("'%s': %d new episodes", series["name"], len(new))
-        lines.append(f"{series['name']}: {len(new)} new episode(s)")
-        lines.extend(f"  {e.code}  {e.air_date}  {e.title}" for e in new)
-    return "\n".join(lines) or "No series stored yet."
+    if not db.list_series():
+        return "No series stored yet."
+    found, notes = collect_new_episodes(db)
+    active = db.list_series(include_snoozed=False)
+    snoozed_count = len(db.list_series()) - len(active)
+    return format_report(rank_episodes(found), notes, snoozed_count)
 
 
 HANDLERS = {

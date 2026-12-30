@@ -11,6 +11,7 @@ database. It uses only the Python standard library.
 | `bingewatch/database.py` | SQLite storage (`SeriesDatabase`) |
 | `bingewatch/tmdb.py` | Downloads and parses TMDB episode pages |
 | `bingewatch/episodes.py` | Episode data and new-episode detection |
+| `bingewatch/ranking.py` | Priority by score and ordering of new episodes |
 | `bingewatch/validators.py` | Checks user input |
 | `bingewatch/errors.py` | Custom exceptions |
 | `bingewatch/logger.py` | Writes `bingewatch.log` |
@@ -41,6 +42,22 @@ python -m bingewatch check
 `check` lists, for every series, the aired episodes after the last one
 you watched. Movies are skipped. If TMDB cannot be reached, the series is reported as
 "could not check".
+
+## Usage (Phase 3)
+
+`check` now ranks what it finds:
+
+```
+New episodes, most relevant first:
+  [high 9] Breaking Bad  S05E15  2013-09-22  Granite State
+  [medium 6] Dark  S02E02  2019-06-21  Dark Matter
+(1 snoozed series skipped)
+```
+
+* Priority from the score: 8-10 high, 5-7 medium, 0-4 low.
+* Episodes are sorted by score, highest first; equal scores are grouped
+  by series name and kept in watching order.
+* Snoozed series are not downloaded at all (`snooze` / `unsnooze`).
 
 ## Tests
 

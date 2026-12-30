@@ -60,6 +60,15 @@ class DatabaseTests(unittest.TestCase):
         with self.assertRaises(SeriesNotFoundError):
             self.db.set_last_watched("Nope", "S01E01", "2025-05-01")
 
+    def test_list_can_leave_out_snoozed(self):
+        """Snoozed series are hidden when asked."""
+        self.db.add_series("Lost", LINK)
+        self.db.add_series("Dark", LINK)
+        self.db.set_snoozed("Dark", True)
+        self.assertEqual(len(self.db.list_series()), 2)
+        names = [r["name"] for r in self.db.list_series(include_snoozed=False)]
+        self.assertEqual(names, ["Lost"])
+
     def test_delete(self):
         """A deleted series disappears."""
         self.db.add_series("Lost", LINK)

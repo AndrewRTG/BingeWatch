@@ -166,15 +166,19 @@ class SeriesDatabase:
             "SELECT * FROM series WHERE name = ?", (name,)
         ).fetchone()
 
-    def list_series(self):
-        """Return every stored series, sorted by name.
+    def list_series(self, include_snoozed=True):
+        """Return the stored series, sorted by name.
+
+        Args:
+            include_snoozed: When ``False``, snoozed series are left out.
 
         Returns:
             A list of ``sqlite3.Row`` objects.
         """
-        return self.connection.execute(
-            "SELECT * FROM series ORDER BY name"
-        ).fetchall()
+        sql = "SELECT * FROM series"
+        if not include_snoozed:
+            sql += " WHERE snoozed = 0"
+        return self.connection.execute(sql + " ORDER BY name").fetchall()
 
     def _require_change(self, cursor, name):
         """Commit a change, or fail if no row was touched.
